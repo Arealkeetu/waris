@@ -1,10 +1,10 @@
 import PageShell from '../components/PageShell'
-import HomeContent from '../components/HomeContent'
+import AssetsContent from '../components/AssetsContent'
 
 export default function Home() {
   return (
     <PageShell>
-      <HomeContent />
+      <AssetsContent isHome />
     </PageShell>
   )
 }

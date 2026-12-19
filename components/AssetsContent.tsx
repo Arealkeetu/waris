@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { useLang } from '../lib/LangContext'
 import { loadState, saveState, exportJSON, type Asset } from '../lib/storage'
 import Disclaimer from './Disclaimer'
@@ -26,7 +27,35 @@ function readFileAsDataUrl(file: File): Promise<string> {
   })
 }
 
-export default function AssetsContent() {
+const featureCards = (lang: string) => ([
+  {
+    href: '/calculator', emoji: '⚖️',
+    label: lang === 'en' ? 'Faraid Calculator' : 'Kalkulator Faraid',
+    desc: lang === 'en' ? 'Divide your registered estate' : 'Bahagikan harta terdaftar anda',
+  },
+  {
+    href: '/checklist', emoji: '✅',
+    label: lang === 'en' ? 'Next Steps' : 'Langkah Seterusnya',
+    desc: lang === 'en' ? 'What to do after a death' : 'Apa yang perlu dilakukan selepas kematian',
+  },
+  {
+    href: '/hibah', emoji: '📜',
+    label: lang === 'en' ? 'Hibah & Wasiat Validity' : 'Kesahan Hibah & Wasiat',
+    desc: lang === 'en' ? 'Check if a gift or will is valid' : 'Semak kesahan hadiah atau wasiat',
+  },
+  {
+    href: '/learn', emoji: '📚',
+    label: lang === 'en' ? 'Common Questions' : 'Soalan Lazim',
+    desc: lang === 'en' ? 'Misconceptions & answers' : 'Ketidakfahaman & jawapan',
+  },
+  {
+    href: '/ask', emoji: '🤖',
+    label: lang === 'en' ? 'Ask AI' : 'Tanya AI',
+    desc: lang === 'en' ? 'Ask the AI assistant (Nebius)' : 'Tanya pembantu AI (Nebius)',
+  },
+])
+
+export default function AssetsContent({ isHome = false }: { isHome?: boolean }) {
   const { t, lang } = useLang()
   const a = t.assets
 
@@ -362,6 +391,45 @@ export default function AssetsContent() {
         >
           ⬇️ {a.export}
         </button>
+      )}
+
+      {/* Feature cards — only on the home page */}
+      {isHome && (
+        <>
+          <h2 style={{ margin: '2.5rem 0 1rem', fontSize: '1.2rem' }}>
+            {lang === 'en' ? 'What would you like to do next?' : 'Apa yang anda ingin buat seterusnya?'}
+          </h2>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+              gap: '1rem',
+            }}
+          >
+            {featureCards(lang).map(c => (
+              <Link
+                key={c.href}
+                href={c.href}
+                className="card-hover"
+                style={{
+                  display: 'block',
+                  background: 'var(--card)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 10,
+                  padding: '1.25rem',
+                  textDecoration: 'none',
+                  color: 'var(--text)',
+                }}
+              >
+                <div style={{ fontSize: '1.8rem', marginBottom: 8 }}>{c.emoji}</div>
+                <div style={{ fontWeight: 700, color: 'var(--green-dark)', marginBottom: 4 }}>
+                  {c.label}
+                </div>
+                <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>{c.desc}</div>
+              </Link>
+            ))}
+          </div>
+        </>
       )}
 
       <Disclaimer />

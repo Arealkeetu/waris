@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useLang } from '../lib/LangContext'
 import { calculateFaraid, type HeirInput, type HeirShare } from '../lib/faraid'
 import { Fraction } from '../lib/fraction'
+import { loadState } from '../lib/storage'
 import Disclaimer from './Disclaimer'
 
 // Palette used for both the donut chart slices and the matching table rows
@@ -138,10 +139,25 @@ export default function CalculatorContent() {
   const [fatherAlive, setFatherAlive] = useState(false)
   const [motherAlive, setMotherAlive] = useState(false)
   const [estateValue, setEstateValue] = useState('')
+  const [useRegistered, setUseRegistered] = useState(true)
   const [result, setResult] = useState<ReturnType<typeof calculateFaraid> | null>(null)
   const [copied, setCopied] = useState(false)
   const resultRef = useRef(result)
   resultRef.current = result
+
+  // Registered estate from the Asset Register: total of "in estate" assets,
+  // plus the breakdown of what was set aside (hibah/waqf/amanah).
+  const [registered, setRegistered] = useState<{ total: number; out: number; count: number } | null>(null)
+  useEffect(() => {
+    const s = loadState()
+    const inEstate = s.assets.filter(x => x.tag === 'in').reduce((sum, x) => sum + x.value, 0)
+    const outEstate = s.assets.filter(x => x.tag === 'out').reduce((sum, x) => sum + x.value, 0)
+    setRegistered({ total: inEstate, out: outEstate, count: s.assets.length })
+  }, [])
+
+  // Effective estate: registered total unless the user overrides manually
+  const manualNum = parseFloat(estateValue) || 0
+  const estateNum = useRegistered && registered ? registered.total : manualNum
 
   function handleCalculate() {
     const input: HeirInput = {
@@ -182,8 +198,6 @@ export default function CalculatorContent() {
       setTimeout(() => setCopied(false), 2000)
     })
   }
-
-  const estateNum = parseFloat(estateValue) || 0
 
   return (
     <div>
@@ -256,7 +270,7 @@ export default function CalculatorContent() {
         </div>
       </div>
 
-      {/* Optional estate value */}
+      {/* Estate value — from the registered assets, or manual override */}
       <div style={{ marginTop: '1.25rem' }}>
         <label style={{ display: 'block', fontWeight: 600, marginBottom: 4, fontSize: '0.95rem' }}>
           {c.totalEstate}
@@ -264,21 +278,89 @@ export default function CalculatorContent() {
         <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 0, marginBottom: 6 }}>
           {c.totalEstateHint}
         </p>
-        <input
-          type="number"
-          min={0}
-          value={estateValue}
-          onChange={e => setEstateValue(e.target.value)}
-          placeholder="e.g. 300000"
-          style={{
-            width: '100%',
-            padding: '10px 12px',
-            borderRadius: 8,
-            border: '1px solid var(--border)',
-            fontSize: '1rem',
-            background: 'white',
-          }}
-        />
+
+        {registered && registered.count > 0 ? (
+          <div style={{
+            background: 'var(--green-pale)', border: '2px solid var(--green-light)',
+            borderRadius: 10, padding: '1rem 1.25rem', marginBottom: 10,
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <div style={{ fontWeight: 700, color: 'var(--green-dark)' }}>
+                  🏠 {lang === 'en' ? 'From your registered assets' : 'Daripada aset terdaftar anda'}
+                </div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                  {registered.count} {lang === 'en' ? 'assets' : 'aset'}
+                  {registered.out > 0 && (
+                    <> · {lang === 'en' ? 'excluding' : 'tidak termasuk'} RM {registered.out.toLocaleString('en-MY')} ({lang === 'en' ? 'hibah/waqf/amanah' : 'hibah/waqf/amanah'})</>
+                  )}
+                </div>
+              </div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--green-dark)' }}>
+                RM {registered.total.toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <button
+                onClick={() => setUseRegistered(true)}
+                style={{
+                  flex: 1, padding: '8px', borderRadius: 8,
+                  border: `2px solid ${useRegistered ? 'var(--green-mid)' : 'var(--border)'}`,
+                  background: useRegistered ? 'var(--green-mid)' : 'white',
+                  color: useRegistered ? 'white' : 'var(--text)',
+                  cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem',
+                }}
+              >
+                {lang === 'en' ? 'Use this total' : 'Guna jumlah ini'}
+              </button>
+              <button
+                onClick={() => setUseRegistered(false)}
+                style={{
+                  flex: 1, padding: '8px', borderRadius: 8,
+                  border: `2px solid ${!useRegistered ? 'var(--green-mid)' : 'var(--border)'}`,
+                  background: !useRegistered ? 'var(--green-mid)' : 'white',
+                  color: !useRegistered ? 'white' : 'var(--text)',
+                  cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem',
+                }}
+              >
+                {lang === 'en' ? 'Enter manually' : 'Masukkan secara manual'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {!useRegistered && (
+          <input
+            type="number"
+            min={0}
+            value={estateValue}
+            onChange={e => setEstateValue(e.target.value)}
+            placeholder="e.g. 300000"
+            style={{
+              width: '100%',
+              padding: '10px 12px',
+              borderRadius: 8,
+              border: '1px solid var(--border)',
+              fontSize: '1rem',
+              background: 'var(--card)',
+              color: 'var(--text)',
+            }}
+          />
+        )}
+        {useRegistered && registered && registered.count > 0 && registered.total === 0 && (
+          <p style={{ fontSize: '0.85rem', color: '#8B5000', margin: 0 }}>
+            ⚠️ {lang === 'en'
+              ? 'All your registered assets are tagged outside the estate (hibah/waqf/amanah). Nothing to distribute.'
+              : 'Semua aset terdaftar anda berada di luar harta pusaka (hibah/waqf/amanah). Tiada apa untuk dibahagikan.'}
+          </p>
+        )}
+        {(!registered || registered.count === 0) && (
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
+            💡 {lang === 'en'
+              ? 'Tip: register your assets on the home page first and this field fills automatically.'
+              : 'Tip: daftarkan aset anda di halaman utama dahulu dan ruangan ini akan diisi secara automatik.'}
+          </p>
+        )}
       </div>
 
       <button

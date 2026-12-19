@@ -1,10 +1,5 @@
-import PageShell from '../../components/PageShell'
-import AssetsContent from '../../components/AssetsContent'
+import { redirect } from 'next/navigation'
 
 export default function AssetsPage() {
-  return (
-    <PageShell>
-      <AssetsContent />
-    </PageShell>
-  )
+  redirect('/')
 }
