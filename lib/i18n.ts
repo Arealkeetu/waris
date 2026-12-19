@@ -55,6 +55,7 @@ export const strings = {
       outEstate: 'Outside estate (hibah/waqf/amanah)',
       total: 'Total distributable estate',
       export: 'Export as JSON',
+      jointHint: 'Jointly acquired during marriage (harta sepencarian)',
       types: ['Property', 'Vehicle', 'Cash / Bank', 'Investment', 'EPF', 'Other'],
     },
     checklist: {
@@ -127,6 +128,7 @@ export const strings = {
       outEstate: 'Di luar harta pusaka (hibah/waqf/amanah)',
       total: 'Jumlah harta pusaka boleh bahagi',
       export: 'Eksport sebagai JSON',
+      jointHint: 'Diperoleh bersama semasa perkahwinan (harta sepencarian)',
       types: ['Hartanah', 'Kenderaan', 'Tunai / Bank', 'Pelaburan', 'KWSP', 'Lain-lain'],
     },
     checklist: {

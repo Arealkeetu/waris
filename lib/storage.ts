@@ -10,6 +10,8 @@ export interface Asset {
   type: string
   value: number
   tag: 'in' | 'out'
+  /** Part of harta sepencarian (jointly acquired during marriage) */
+  joint?: boolean
 }
 
 export interface Deductions {
@@ -74,4 +76,44 @@ export function exportJSON(state: AppState): void {
   a.download = 'waris-data.json'
   a.click()
   URL.revokeObjectURL(url)
+}
+
+/**
+ * Estate breakdown used by the calculator and the printable report.
+ * Order per verified Malaysian practice: sepencarian survivor share is
+ * carved out first, then burial/debts/wasiat come off the remainder.
+ */
+export interface EstateBreakdown {
+  /** Sum of assets tagged "in estate" */
+  grossInEstate: number
+  /** Survivor's harta sepencarian portion (half of jointly-acquired in-estate assets) */
+  sepencarianShare: number
+  /** Burial costs */
+  burial: number
+  /** Outstanding debts */
+  debts: number
+  /** Wasiat amount (capped at 1/3 of post-burial/debts remainder by the caller) */
+  wasiat: number
+  /** The figure faraid applies to */
+  netDistributable: number
+}
+
+export function computeBreakdown(state: AppState, burial: number, debts: number, wasiat: number): EstateBreakdown {
+  const inEstate = state.assets.filter(x => x.tag === 'in')
+  const grossInEstate = inEstate.reduce((s, x) => s + x.value, 0)
+  const jointTotal = inEstate.filter(x => x.joint).reduce((s, x) => s + x.value, 0)
+  const sepencarianShare = jointTotal / 2
+  const afterSepencarian = grossInEstate - sepencarianShare
+  // Wasiat is capped at 1/3 of the remainder after burial + debts
+  const wasiatCap = Math.max(0, (afterSepencarian - burial - debts)) / 3
+  const wasiatUsed = Math.min(Math.max(0, wasiat), wasiatCap)
+  const netDistributable = Math.max(0, afterSepencarian - burial - debts - wasiatUsed)
+  return {
+    grossInEstate,
+    sepencarianShare,
+    burial,
+    debts,
+    wasiat: wasiatUsed,
+    netDistributable,
+  }
 }

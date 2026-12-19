@@ -87,6 +87,13 @@ const faqs: FaqItem[] = [
     aEn: 'Parents of the deceased do inherit (1/6 each when there are children, more otherwise) — but parents-in-law do not. A deceased man\'s estate goes to his wife, children and his OWN parents first; his in-laws are not heirs unless designated by wasiat (within the 1/3 limit). The same applies in reverse for a deceased woman. Grandchildren also do not inherit if their parent (the child of the deceased) is still alive — the parent takes the share.',
     aMs: 'Ibu bapa si mati mewarisi (1/6 setiap satu jika ada anak, lebih jika tiada) — tetapi ibu bapa mertua tidak. Harta pusaka seorang lelaki akan diterima oleh isteri, anak-anak dan IBU BAPA kandungnya dahulu; mertua bukan waris melainkan ditetapkan melalui wasiat (dalam had 1/3). Perkara yang sama berlaku sebaliknya bagi seorang wanita. Cucu juga tidak mewarisi jika ibu bapa mereka (anak si mati) masih hidup — ibu bapa itulah yang mengambil bahagian tersebut.',
   },
+  {
+    icon: '🤝',
+    qEn: 'What is hibah amanah that companies like Amanah Raya and As-Salihin offer?',
+    qMs: 'Apakah hibah amanah yang ditawarkan oleh syarikat seperti Amanah Raya dan As-Salihin?',
+    aEn: 'Hibah amanah is a trust-based arrangement: you transfer the asset to a trustee company during your lifetime, and they hold and pass it to your chosen beneficiaries at your death — bypassing faraid for that asset. It is lawful and widely practiced in Malaysia, but be aware it differs from classical hibah (where ownership passes immediately to the donee). Because the beneficiaries are fixed and the asset leaves the estate, it can disadvantage other heirs if not done carefully — get advice before committing, and make sure it genuinely reflects your intention.',
+    aMs: 'Hibah amanah ialah pengaturan berasaskan amanah: anda memindahkan aset kepada syarikat pemegang amanah semasa hayat anda, dan mereka menyimpan serta menyerahkannya kepada penerima pilihan anda selepas kematian anda — memintas faraid untuk aset tersebut. Ia sah dan diamalkan secara meluas di Malaysia, tetapi sedar bahawa ia berbeza daripada hibah klasik (di mana pemilikan berpindah serta-merta kepada penerima). Oleh kerana penerima ditetapkan dan aset keluar dari harta pusaka, ia boleh menjejaskan waris lain jika tidak dilakukan dengan teliti — dapatkan nasihat sebelum komited, dan pastikan ia benar-benar mencerminkan niat anda.',
+  },
 ]
 
 export default function LearnContent() {

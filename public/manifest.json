@@ -1,0 +1,17 @@
+{
+  "name": "Waris — Malaysian Islamic Inheritance Guide",
+  "short_name": "Waris",
+  "description": "Faraid calculator, estate register with AI document scanning, hibah & wasiat validity checks — bilingual EN/BM.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F4EE",
+  "theme_color": "#1B4332",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

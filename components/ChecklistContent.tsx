@@ -105,6 +105,13 @@ export default function ChecklistContent() {
     setDone(loadState().checklistDone ?? {})
   }, [])
 
+  // Estate size from the register → highlight the recommended admin route
+  const [estateTotal, setEstateTotal] = useState<number | null>(null)
+  useEffect(() => {
+    const s = loadState()
+    setEstateTotal(s.assets.filter(x => x.tag === 'in').reduce((sum, x) => sum + x.value, 0))
+  }, [])
+
   function toggle(id: string) {
     setDone(d => {
       const next = { ...d, [id]: !d[id] }
@@ -196,6 +203,33 @@ export default function ChecklistContent() {
               <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: 4, textDecoration: isDone ? 'line-through' : 'none' }}>
                 {lang === 'en' ? item.titleEn : item.titleMs}
               </div>
+              {estateTotal !== null && estateTotal > 0 && item.id === '4' && (
+                <div style={{
+                  fontSize: '0.82rem', fontWeight: 700, marginBottom: 6,
+                  color: estateTotal <= 5_000_000 ? 'var(--green-dark)' : '#8B5000',
+                  background: estateTotal <= 5_000_000 ? 'var(--green-pale)' : '#FFF3E0',
+                  borderRadius: 6, padding: '4px 8px', display: 'inline-block',
+                }}>
+                  {estateTotal <= 5_000_000
+                    ? (lang === 'en'
+                        ? `✅ Your registered estate (RM ${estateTotal.toLocaleString('en-MY')}) fits this route`
+                        : `✅ Harta terdaftar anda (RM ${estateTotal.toLocaleString('en-MY')}) menepati laluan ini`)
+                    : (lang === 'en'
+                        ? `⚠️ Your estate (RM ${estateTotal.toLocaleString('en-MY')}) exceeds RM5m — see the High Court route (step 6)`
+                        : `⚠️ Harta anda (RM ${estateTotal.toLocaleString('en-MY')}) melebihi RM5j — lihat laluan Mahkamah Tinggi (langkah 6)`)}
+                </div>
+              )}
+              {estateTotal !== null && estateTotal > 5_000_000 && item.id === '6' && (
+                <div style={{
+                  fontSize: '0.82rem', fontWeight: 700, marginBottom: 6,
+                  color: '#8B5000', background: '#FFF3E0',
+                  borderRadius: 6, padding: '4px 8px', display: 'inline-block',
+                }}>
+                  {lang === 'en'
+                    ? `👉 Recommended for your estate (RM ${estateTotal.toLocaleString('en-MY')})`
+                    : `👉 Disyorkan untuk harta anda (RM ${estateTotal.toLocaleString('en-MY')})`}
+                </div>
+              )}
               <p style={{ margin: '0 0 6px', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
                 {lang === 'en' ? item.descEn : item.descMs}
               </p>

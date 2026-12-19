@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useLang } from '../lib/LangContext'
 import Disclaimer from './Disclaimer'
 
@@ -17,6 +17,15 @@ export default function AskContent() {
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Pick up a pre-filled question from the calculator's unsupported case
+  useEffect(() => {
+    const prefill = sessionStorage.getItem('waris_ask_prefill')
+    if (prefill) {
+      sessionStorage.removeItem('waris_ask_prefill')
+      setQuestion(prefill)
+    }
+  }, [])
 
   async function ask() {
     const q = question.trim()

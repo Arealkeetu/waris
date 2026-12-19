@@ -155,4 +155,6 @@ body {
   .no-print { display: none !important; }
   body { background: white; font-size: 14px; }
   body.dark { --cream: white; --card: white; --text: #1A1A1A; --text-muted: #5A5A5A; --border: #D4C9B8; }
+  /* The full estate report is included when printing calculator results */
+  #estate-report { display: block !important; }
 }

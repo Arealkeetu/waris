@@ -64,6 +64,7 @@ export default function AssetsContent({ isHome = false }: { isHome?: boolean }) 
   const [type, setType] = useState<string>(a.types[0])
   const [value, setValue] = useState('')
   const [tag, setTag] = useState<'in' | 'out'>('in')
+  const [joint, setJoint] = useState(false)
 
   // Document scan state
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -83,9 +84,9 @@ export default function AssetsContent({ isHome = false }: { isHome?: boolean }) 
 
   function addAsset() {
     if (!name.trim() || !value) return
-    const next = [...assets, { id: genId(), name: name.trim(), type, value: parseFloat(value), tag }]
+    const next = [...assets, { id: genId(), name: name.trim(), type, value: parseFloat(value), tag, joint: joint || undefined }]
     persist(next)
-    setName(''); setValue('')
+    setName(''); setValue(''); setJoint(false)
   }
 
   function removeAsset(id: string) {
@@ -297,6 +298,17 @@ export default function AssetsContent({ isHome = false }: { isHome?: boolean }) 
               ))}
             </div>
           </div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: '0.88rem', fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={joint}
+                onChange={e => setJoint(e.target.checked)}
+                style={{ width: 18, height: 18, accentColor: 'var(--green-mid)' }}
+              />
+              {a.jointHint}
+            </label>
+          </div>
         </div>
         <button
           onClick={addAsset}
@@ -326,7 +338,18 @@ export default function AssetsContent({ isHome = false }: { isHome?: boolean }) 
               }}
             >
               <div>
-                <div style={{ fontWeight: 700 }}>{asset.name}</div>
+                <div style={{ fontWeight: 700 }}>
+                  {asset.name}
+                  {asset.joint && (
+                    <span style={{
+                      marginLeft: 8, fontSize: '0.72rem', fontWeight: 700,
+                      background: 'var(--green-pale)', color: 'var(--green-dark)',
+                      borderRadius: 4, padding: '2px 6px', verticalAlign: 'middle',
+                    }}>
+                      {lang === 'en' ? 'sepencarian' : 'sepencarian'}
+                    </span>
+                  )}
+                </div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                   {asset.type} · {rm(asset.value)}
                 </div>

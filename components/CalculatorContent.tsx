@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useLang } from '../lib/LangContext'
 import { calculateFaraid, type HeirInput, type HeirShare } from '../lib/faraid'
 import { Fraction } from '../lib/fraction'
-import { loadState } from '../lib/storage'
+import { loadState, computeBreakdown, type EstateBreakdown } from '../lib/storage'
 import Disclaimer from './Disclaimer'
 
 // Palette used for both the donut chart slices and the matching table rows
@@ -148,16 +148,30 @@ export default function CalculatorContent() {
   // Registered estate from the Asset Register: total of "in estate" assets,
   // plus the breakdown of what was set aside (hibah/waqf/amanah).
   const [registered, setRegistered] = useState<{ total: number; out: number; count: number } | null>(null)
-  useEffect(() => {
+  const [breakdown, setBreakdown] = useState<EstateBreakdown | null>(null)
+  const [burial, setBurial] = useState('')
+  const [debts, setDebts] = useState('')
+  const [wasiat, setWasiat] = useState('')
+  const [showDeductions, setShowDeductions] = useState(false)
+
+  const refreshEstate = () => {
     const s = loadState()
     const inEstate = s.assets.filter(x => x.tag === 'in').reduce((sum, x) => sum + x.value, 0)
     const outEstate = s.assets.filter(x => x.tag === 'out').reduce((sum, x) => sum + x.value, 0)
     setRegistered({ total: inEstate, out: outEstate, count: s.assets.length })
-  }, [])
+    setBreakdown(computeBreakdown(s, parseFloat(burial) || 0, parseFloat(debts) || 0, parseFloat(wasiat) || 0))
+  }
 
-  // Effective estate: registered total unless the user overrides manually
+  useEffect(() => {
+    refreshEstate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [burial, debts, wasiat])
+
+  // Effective estate: net distributable from the register unless overridden manually
   const manualNum = parseFloat(estateValue) || 0
-  const estateNum = useRegistered && registered ? registered.total : manualNum
+  const estateNum = useRegistered && breakdown
+    ? breakdown.netDistributable
+    : manualNum
 
   function handleCalculate() {
     const input: HeirInput = {
@@ -203,6 +217,18 @@ export default function CalculatorContent() {
     <div>
       <h1 style={{ marginBottom: '0.25rem' }}>{c.title}</h1>
       <p style={{ color: 'var(--text-muted)', marginTop: 0 }}>{c.subtitle}</p>
+
+      {/* Who can be entered — sets expectations before input */}
+      <details style={{ marginBottom: '1.25rem', fontSize: '0.85rem' }} className="no-print">
+        <summary style={{ cursor: 'pointer', color: 'var(--green-mid)', fontWeight: 600 }}>
+          ℹ️ {lang === 'en' ? 'Who can I enter here?' : 'Siapa yang boleh dimasukkan?'}
+        </summary>
+        <p style={{ margin: '8px 0 0', color: 'var(--text-muted)', lineHeight: 1.6 }}>
+          {lang === 'en'
+            ? 'Supported: spouse (husband, or 1–4 wives), sons, daughters, father, mother. Other heirs (siblings, grandchildren, aul/radd cases) need a scholar or the Syariah Court — the app will point you there.'
+            : 'Disokong: pasangan (suami, atau 1–4 isteri), anak lelaki, anak perempuan, bapa, ibu. Waris lain (adik-beradik, cucu, kes aul/radd) memerlukan ulama atau Mahkamah Syariah — aplikasi akan membawa anda ke sana.'}
+        </p>
+      </details>
 
       {/* Deceased gender */}
       <div style={{ marginBottom: '1.5rem' }}>
@@ -296,17 +322,73 @@ export default function CalculatorContent() {
                   )}
                 </div>
               </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--green-dark)' }}>
-                RM {registered.total.toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+              <div style={{ textAlign: 'right' }}>
+                {breakdown && breakdown.sepencarianShare > 0 && (
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    − {lang === 'en' ? 'sepencarian' : 'sepencarian'} RM {breakdown.sepencarianShare.toLocaleString('en-MY')}
+                  </div>
+                )}
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--green-dark)' }}>
+                  RM {(useRegistered ? estateNum : breakdown?.grossInEstate ?? registered.total).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+                </div>
               </div>
             </div>
+
+            {/* Deductions (burial → debts → wasiat → faraid) */}
+            <button
+              onClick={() => setShowDeductions(v => !v)}
+              style={{
+                marginTop: 10, background: 'none', border: 'none', cursor: 'pointer',
+                fontWeight: 700, color: 'var(--green-dark)', fontSize: '0.88rem', padding: 0,
+              }}
+            >
+              {showDeductions ? '▾' : '▸'} {lang === 'en' ? 'Burial costs, debts & wasiat' : 'Kos pengebumian, hutang & wasiat'}
+            </button>
+
+            {showDeductions && (
+              <div className="slide-in" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 10 }}>
+                <div>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                    {lang === 'en' ? '⚰️ Burial (RM)' : '⚰️ Pengebumian (RM)'}
+                  </label>
+                  <input type="number" min={0} value={burial} onChange={e => setBurial(e.target.value)}
+                    placeholder="0" style={deductionInputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                    {lang === 'en' ? '💳 Debts (RM)' : '💳 Hutang (RM)'}
+                  </label>
+                  <input type="number" min={0} value={debts} onChange={e => setDebts(e.target.value)}
+                    placeholder="0" style={deductionInputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                    {lang === 'en' ? '📜 Wasiat (RM)' : '📜 Wasiat (RM)'}
+                  </label>
+                  <input type="number" min={0} value={wasiat} onChange={e => setWasiat(e.target.value)}
+                    placeholder="0" style={deductionInputStyle} />
+                </div>
+                {breakdown && breakdown.wasiat > 0 && parseFloat(wasiat) > breakdown.wasiat && (
+                  <div style={{ gridColumn: '1 / -1', fontSize: '0.8rem', color: '#8B5000' }}>
+                    ⚠️ {lang === 'en'
+                      ? `Wasiat capped at 1/3 of the remainder: RM ${breakdown.wasiat.toLocaleString('en-MY', { maximumFractionDigits: 2 })}`
+                      : `Wasiat dihadkan kepada 1/3 baki: RM ${breakdown.wasiat.toLocaleString('en-MY', { maximumFractionDigits: 2 })}`}
+                  </div>
+                )}
+                <div style={{ gridColumn: '1 / -1', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  {lang === 'en' ? 'Order: burial costs → debts → wasiat (max 1/3) → faraid. ' : 'Turutan: kos pengebumian → hutang → wasiat (maks 1/3) → faraid. '}
+                  <strong>{lang === 'en' ? 'Distributable' : 'Boleh dibahagi'}: RM {breakdown?.netDistributable.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</strong>
+                </div>
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               <button
                 onClick={() => setUseRegistered(true)}
                 style={{
                   flex: 1, padding: '8px', borderRadius: 8,
                   border: `2px solid ${useRegistered ? 'var(--green-mid)' : 'var(--border)'}`,
-                  background: useRegistered ? 'var(--green-mid)' : 'white',
+                  background: useRegistered ? 'var(--green-mid)' : 'var(--card)',
                   color: useRegistered ? 'white' : 'var(--text)',
                   cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem',
                 }}
@@ -318,7 +400,7 @@ export default function CalculatorContent() {
                 style={{
                   flex: 1, padding: '8px', borderRadius: 8,
                   border: `2px solid ${!useRegistered ? 'var(--green-mid)' : 'var(--border)'}`,
-                  background: !useRegistered ? 'var(--green-mid)' : 'white',
+                  background: !useRegistered ? 'var(--green-mid)' : 'var(--card)',
                   color: !useRegistered ? 'white' : 'var(--text)',
                   cursor: 'pointer', fontWeight: 600, fontSize: '0.85rem',
                 }}
@@ -392,9 +474,32 @@ export default function CalculatorContent() {
               padding: '1.25rem',
             }}>
               <h2 style={{ color: '#8B5000', marginTop: 0 }}>⚠️ {c.unsupported}</h2>
-              <p style={{ margin: 0, color: '#5A3800' }}>
+              <p style={{ margin: 0, marginBottom: 12, color: '#5A3800' }}>
                 {lang === 'en' ? result.reason : result.reasonMs}
               </p>
+              <button
+                onClick={() => {
+                  // Hand the case to Ask AI with the heirs pre-filled
+                  const heirs = [
+                    deceasedMale ? (wives > 0 ? `${wives} wife/wives` : null) : (husbandAlive ? 'surviving husband' : null),
+                    sons > 0 ? `${sons} son(s)` : null,
+                    daughters > 0 ? `${daughters} daughter(s)` : null,
+                    fatherAlive ? 'father alive' : null,
+                    motherAlive ? 'mother alive' : null,
+                  ].filter(Boolean).join(', ')
+                  sessionStorage.setItem('waris_ask_prefill', lang === 'en'
+                    ? `My case needs a scholar or Syariah Court. Heirs: ${heirs || 'none entered'}. What is the general Islamic ruling for this inheritance situation?`
+                    : `Kes saya memerlukan ulama atau Mahkamah Syariah. Waris: ${heirs || 'tiada dimasukkan'}. Apakah hukum umum Islam untuk keadaan pusaka ini?`)
+                  window.location.href = '/ask'
+                }}
+                style={{
+                  padding: '10px 18px', borderRadius: 8, border: 'none',
+                  background: 'var(--green-mid)', color: 'white', fontWeight: 700,
+                  cursor: 'pointer', fontSize: '0.9rem',
+                }}
+              >
+                🤖 {lang === 'en' ? 'Ask AI about this case' : 'Tanya AI tentang kes ini'}
+              </button>
             </div>
           ) : (
             <>
@@ -476,13 +581,46 @@ export default function CalculatorContent() {
               {/* Print & share actions */}
               <div style={{ display: 'flex', gap: 8, marginTop: '1rem', flexWrap: 'wrap' }} className="no-print">
                 <button onClick={() => window.print()} style={secondaryBtn}>
-                  🖨️ {lang === 'en' ? 'Print / save as PDF' : 'Cetak / simpan PDF'}
+                  🖨️ {lang === 'en' ? 'Print estate report (PDF)' : 'Cetak laporan harta (PDF)'}
                 </button>
                 <button onClick={copySummary} style={secondaryBtn}>
                   {copied
                     ? (lang === 'en' ? '✅ Copied!' : '✅ Disalin!')
                     : (lang === 'en' ? '📋 Copy summary (WhatsApp)' : '📋 Salin ringkasan (WhatsApp)')}
                 </button>
+              </div>
+
+              {/* Full estate report — shown when printing the results */}
+              <div id="estate-report" style={{ display: 'none' }}>
+                <h1 style={{ fontSize: '1.4rem' }}>🌙 Waris — {lang === 'en' ? 'Estate Report' : 'Laporan Harta Pusaka'}</h1>
+                <p style={{ fontSize: '0.85rem', color: '#5A5A5A' }}>
+                  {new Date().toLocaleDateString(lang === 'en' ? 'en-MY' : 'ms-MY', { dateStyle: 'long' })}
+                </p>
+                {breakdown && (
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', marginBottom: 12 }}>
+                    <tbody>
+                      <tr><td style={{ padding: '6px 8px', borderBottom: '1px solid #ddd' }}>{lang === 'en' ? 'Registered assets (in estate)' : 'Aset terdaftar (dalam pusaka)'}</td><td style={{ textAlign: 'right', padding: '6px 8px', borderBottom: '1px solid #ddd' }}>RM {breakdown.grossInEstate.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</td></tr>
+                      {breakdown.sepencarianShare > 0 && (
+                        <tr><td style={{ padding: '6px 8px', borderBottom: '1px solid #ddd' }}>{lang === 'en' ? "Spouse's harta sepencarian (½ of jointly acquired)" : 'Harta sepencarian pasangan (½ daripada harta bersama)'}</td><td style={{ textAlign: 'right', padding: '6px 8px', borderBottom: '1px solid #ddd' }}>− RM {breakdown.sepencarianShare.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</td></tr>
+                      )}
+                      {breakdown.burial > 0 && (
+                        <tr><td style={{ padding: '6px 8px', borderBottom: '1px solid #ddd' }}>{lang === 'en' ? 'Burial costs' : 'Kos pengebumian'}</td><td style={{ textAlign: 'right', padding: '6px 8px', borderBottom: '1px solid #ddd' }}>− RM {breakdown.burial.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</td></tr>
+                      )}
+                      {breakdown.debts > 0 && (
+                        <tr><td style={{ padding: '6px 8px', borderBottom: '1px solid #ddd' }}>{lang === 'en' ? 'Debts' : 'Hutang'}</td><td style={{ textAlign: 'right', padding: '6px 8px', borderBottom: '1px solid #ddd' }}>− RM {breakdown.debts.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</td></tr>
+                      )}
+                      {breakdown.wasiat > 0 && (
+                        <tr><td style={{ padding: '6px 8px', borderBottom: '1px solid #ddd' }}>{lang === 'en' ? 'Wasiat (capped at 1/3)' : 'Wasiat (maks 1/3)'}</td><td style={{ textAlign: 'right', padding: '6px 8px', borderBottom: '1px solid #ddd' }}>− RM {breakdown.wasiat.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</td></tr>
+                      )}
+                      <tr><td style={{ padding: '6px 8px', fontWeight: 700 }}><strong>{lang === 'en' ? 'Net distributable estate' : 'Harta pusaka boleh dibahagi'}</strong></td><td style={{ textAlign: 'right', padding: '6px 8px', fontWeight: 700 }}><strong>RM {breakdown.netDistributable.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</strong></td></tr>
+                    </tbody>
+                  </table>
+                )}
+                <p style={{ fontSize: '0.8rem', color: '#5A5A5A' }}>
+                  {lang === 'en'
+                    ? 'Educational guidance only — not a fatwa or legal advice. Only the Syariah Court can issue a faraid certificate.'
+                    : 'Panduan pendidikan sahaja — bukan fatwa atau nasihat undang-undang. Hanya Mahkamah Syariah yang boleh mengeluarkan sijil faraid.'}
+                </p>
               </div>
 
               {/* Step-by-step working */}
@@ -523,9 +661,19 @@ const secondaryBtn: React.CSSProperties = {
   padding: '10px 16px',
   borderRadius: 8,
   border: '1px solid var(--border)',
-  background: 'white',
+  background: 'var(--card)',
   cursor: 'pointer',
   fontWeight: 600,
   fontSize: '0.9rem',
   color: 'var(--green-dark)',
+}
+
+const deductionInputStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '8px 10px',
+  borderRadius: 8,
+  border: '1px solid var(--border)',
+  fontSize: '0.95rem',
+  background: 'var(--card)',
+  color: 'var(--text)',
 }
