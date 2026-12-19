@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+:root {
+  --green-dark: #1B4332;
+  --green-mid: #2D6A4F;
+  --green-light: #52B788;
+  --green-pale: #D8F3DC;
+  --cream: #F8F4EE;
+  --text: #1A1A1A;
+  --text-muted: #5A5A5A;
+  --border: #D4C9B8;
+  --card: #FFFFFF;
+}
+
+body.dark {
+  --green-dark: #74C69D;
+  --green-mid: #52B788;
+  --green-light: #52B788;
+  --green-pale: #1E3A2F;
+  --cream: #0F1512;
+  --text: #E8ECEA;
+  --text-muted: #A3ADA8;
+  --border: #33413A;
+  --card: #1A231E;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 18px;
+}
+
+body {
+  background: var(--cream);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Smooth focus rings */
+:focus-visible {
+  outline: 3px solid var(--green-light);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Typography */
+h1, h2, h3 {
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--green-dark);
+}
+
+a {
+  color: var(--green-mid);
+}
+
+/* Fraction display */
+.fraction {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 2px;
+  line-height: 1;
+  font-weight: 600;
+}
+
+.fraction .num {
+  border-bottom: 2px solid currentColor;
+  padding: 0 2px;
+  font-size: 0.85em;
+}
+
+.fraction .den {
+  padding: 0 2px;
+  font-size: 0.85em;
+}
+
+/* Islamic geometric header pattern */
+.header-pattern {
+  background-color: var(--green-dark);
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255,255,255,0.03) 0px,
+      rgba(255,255,255,0.03) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255,255,255,0.03) 0px,
+      rgba(255,255,255,0.03) 1px,
+      transparent 1px,
+      transparent 10px
+    );
+}
+
+/* Card hover lift */
+.card-hover {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px rgba(27, 67, 50, 0.18);
+  border-color: var(--green-light);
+}
+
+/* Slide-in animation for feedback cards */
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.slide-in {
+  animation: slideIn 0.3s ease;
+}
+
+/* Celebration pulse */
+@keyframes celebratePulse {
+  0% { transform: scale(0.96); }
+  50% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+.celebrate {
+  animation: celebratePulse 0.5s ease;
+}
+
+/* Dark mode: remap inline white card backgrounds to the dark card colour.
+   Inline styles beat normal CSS, so !important is required here. */
+body.dark [style*="background: white"],
+body.dark [style*="background:white"],
+body.dark [style*="background: 'white'"] {
+  background: var(--card) !important;
+}
+
+body.dark input,
+body.dark select {
+  color: var(--text);
+}
+
+/* Dark mode smooth transition */
+body {
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; font-size: 14px; }
+  body.dark { --cream: white; --card: white; --text: #1A1A1A; --text-muted: #5A5A5A; --border: #D4C9B8; }
+}

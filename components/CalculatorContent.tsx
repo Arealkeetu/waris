@@ -1,0 +1,449 @@
+'use client'
+
+import { useState, useEffect, useRef } from 'react'
+import { useLang } from '../lib/LangContext'
+import { calculateFaraid, type HeirInput, type HeirShare } from '../lib/faraid'
+import { Fraction } from '../lib/fraction'
+import Disclaimer from './Disclaimer'
+
+// Palette used for both the donut chart slices and the matching table rows
+const HEIR_COLORS = ['#1B4332', '#2D6A4F', '#52B788', '#74C69D', '#95D5B2', '#B7E4C7', '#40916C', '#1D7A56']
+
+function FractionDisplay({ f }: { f: Fraction }) {
+  if (f.den === BigInt(1)) return <span>{f.num.toString()}</span>
+  return (
+    <span className="fraction">
+      <span className="num">{f.num.toString()}</span>
+      <span className="den">{f.den.toString()}</span>
+    </span>
+  )
+}
+
+// Animated RM amount: counts up from 0 to the target when first rendered
+function AnimatedAmount({ value }: { value: number }) {
+  const [display, setDisplay] = useState(0)
+  useEffect(() => {
+    let raf: number
+    const start = performance.now()
+    const duration = 700
+    function tick(now: number) {
+      const p = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - p, 3)
+      setDisplay(value * eased)
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <span>RM {display.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+}
+
+// Pure-SVG donut chart showing each heir's proportion of the estate
+function ShareDonut({ shares }: { shares: { label: string; frac: number; color: string }[] }) {
+  const size = 160
+  const stroke = 22
+  const r = (size - stroke) / 2
+  const cx = size / 2
+  const cy = size / 2
+  const circumference = 2 * Math.PI * r
+
+  let offset = 0
+  const arcs = shares.map(s => {
+    const arc = {
+      dash: s.frac * circumference,
+      offset: -offset * circumference,
+      color: s.color,
+    }
+    offset += s.frac
+    return arc
+  })
+
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Share donut chart">
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />
+      {arcs.map((a, i) => (
+        <circle
+          key={i}
+          cx={cx}
+          cy={cy}
+          r={r}
+          fill="none"
+          stroke={a.color}
+          strokeWidth={stroke}
+          strokeDasharray={`${a.dash} ${circumference - a.dash}`}
+          strokeDashoffset={a.offset}
+          transform={`rotate(-90 ${cx} ${cy})`}
+          style={{ transition: 'stroke-dasharray 0.6s ease' }}
+        />
+      ))}
+    </svg>
+  )
+}
+
+function NumField({ label, value, onChange, min = 0, max = 10 }: {
+  label: string
+  value: number
+  onChange: (v: number) => void
+  min?: number
+  max?: number
+}) {
+  return (
+    <div style={{ marginBottom: '1rem' }}>
+      <label style={{ display: 'block', fontWeight: 600, marginBottom: 4, fontSize: '0.95rem' }}>
+        {label}
+      </label>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <button
+          onClick={() => onChange(Math.max(min, value - 1))}
+          style={btnStyle}
+          aria-label="decrease"
+        >−</button>
+        <span style={{ minWidth: 32, textAlign: 'center', fontWeight: 700, fontSize: '1.2rem' }}>
+          {value}
+        </span>
+        <button
+          onClick={() => onChange(Math.min(max, value + 1))}
+          style={btnStyle}
+          aria-label="increase"
+        >+</button>
+      </div>
+    </div>
+  )
+}
+
+const btnStyle: React.CSSProperties = {
+  width: 36,
+  height: 36,
+  borderRadius: 8,
+  border: '1px solid var(--border)',
+  background: 'white',
+  cursor: 'pointer',
+  fontSize: '1.2rem',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  color: 'var(--green-dark)',
+  fontWeight: 700,
+}
+
+export default function CalculatorContent() {
+  const { t, lang } = useLang()
+  const c = t.calculator
+
+  const [deceasedMale, setDeceasedMale] = useState(true)
+  const [wives, setWives] = useState(0)
+  const [husbandAlive, setHusbandAlive] = useState(false)
+  const [sons, setSons] = useState(0)
+  const [daughters, setDaughters] = useState(0)
+  const [fatherAlive, setFatherAlive] = useState(false)
+  const [motherAlive, setMotherAlive] = useState(false)
+  const [estateValue, setEstateValue] = useState('')
+  const [result, setResult] = useState<ReturnType<typeof calculateFaraid> | null>(null)
+  const [copied, setCopied] = useState(false)
+  const resultRef = useRef(result)
+  resultRef.current = result
+
+  function handleCalculate() {
+    const input: HeirInput = {
+      wives: deceasedMale ? wives : 0,
+      husbandAlive: !deceasedMale ? husbandAlive : false,
+      sons,
+      daughters,
+      fatherAlive,
+      motherAlive,
+    }
+    setResult(calculateFaraid(input))
+    setCopied(false)
+    setTimeout(() => document.getElementById('results')?.scrollIntoView({ behavior: 'smooth' }), 50)
+  }
+
+  function copySummary() {
+    const r = resultRef.current
+    if (!r || r.type !== 'shares') return
+    const lines: string[] = []
+    lines.push(lang === 'en' ? '🌙 Waris — Faraid summary' : '🌙 Waris — Ringkasan faraid')
+    if (estateNum > 0) {
+      lines.push((lang === 'en' ? 'Estate: ' : 'Harta: ') + `RM ${estateNum.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`)
+    }
+    r.shares.forEach((s: HeirShare) => {
+      const fraction = s.share as Fraction
+      let line = (lang === 'en' ? s.heir : s.heirMs) + ': ' + fraction.toString()
+      if (estateNum > 0) {
+        const amt = Number(fraction.num) / Number(fraction.den) * estateNum
+        line += ` (RM ${amt.toLocaleString('en-MY', { minimumFractionDigits: 2 })})`
+      }
+      lines.push(line)
+    })
+    lines.push((lang === 'en' ? 'Educational guidance only — not a fatwa or legal advice.' : 'Panduan pendidikan sahaja — bukan fatwa atau nasihat undang-undang.'))
+    const text = lines.join('\n')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(navigator as any).clipboard?.writeText(text).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    })
+  }
+
+  const estateNum = parseFloat(estateValue) || 0
+
+  return (
+    <div>
+      <h1 style={{ marginBottom: '0.25rem' }}>{c.title}</h1>
+      <p style={{ color: 'var(--text-muted)', marginTop: 0 }}>{c.subtitle}</p>
+
+      {/* Deceased gender */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <label style={{ fontWeight: 600, display: 'block', marginBottom: 8 }}>{c.deceased}</label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {[{ val: true, label: c.male }, { val: false, label: c.female }].map(opt => (
+            <button
+              key={String(opt.val)}
+              onClick={() => { setDeceasedMale(opt.val); setWives(0); setHusbandAlive(false) }}
+              style={{
+                padding: '8px 20px',
+                borderRadius: 8,
+                border: `2px solid ${deceasedMale === opt.val ? 'var(--green-mid)' : 'var(--border)'}`,
+                background: deceasedMale === opt.val ? 'var(--green-pale)' : 'white',
+                cursor: 'pointer',
+                fontWeight: deceasedMale === opt.val ? 700 : 400,
+                color: 'var(--text)',
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ background: 'white', borderRadius: 10, border: '1px solid var(--border)', padding: '1.25rem 1.25rem 0.5rem' }}>
+        {deceasedMale ? (
+          <NumField label={c.wives} value={wives} onChange={setWives} max={4} />
+        ) : (
+          <div style={{ marginBottom: '1rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={husbandAlive}
+                onChange={e => setHusbandAlive(e.target.checked)}
+                style={{ width: 20, height: 20, accentColor: 'var(--green-mid)' }}
+              />
+              {c.husbandAlive}
+            </label>
+          </div>
+        )}
+        <NumField label={c.sons} value={sons} onChange={setSons} />
+        <NumField label={c.daughters} value={daughters} onChange={setDaughters} />
+        <div style={{ marginBottom: '1rem' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={fatherAlive}
+              onChange={e => setFatherAlive(e.target.checked)}
+              style={{ width: 20, height: 20, accentColor: 'var(--green-mid)' }}
+            />
+            {c.fatherAlive}
+          </label>
+        </div>
+        <div style={{ marginBottom: '1rem' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={motherAlive}
+              onChange={e => setMotherAlive(e.target.checked)}
+              style={{ width: 20, height: 20, accentColor: 'var(--green-mid)' }}
+            />
+            {c.motherAlive}
+          </label>
+        </div>
+      </div>
+
+      {/* Optional estate value */}
+      <div style={{ marginTop: '1.25rem' }}>
+        <label style={{ display: 'block', fontWeight: 600, marginBottom: 4, fontSize: '0.95rem' }}>
+          {c.totalEstate}
+        </label>
+        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 0, marginBottom: 6 }}>
+          {c.totalEstateHint}
+        </p>
+        <input
+          type="number"
+          min={0}
+          value={estateValue}
+          onChange={e => setEstateValue(e.target.value)}
+          placeholder="e.g. 300000"
+          style={{
+            width: '100%',
+            padding: '10px 12px',
+            borderRadius: 8,
+            border: '1px solid var(--border)',
+            fontSize: '1rem',
+            background: 'white',
+          }}
+        />
+      </div>
+
+      <button
+        onClick={handleCalculate}
+        style={{
+          marginTop: '1.5rem',
+          width: '100%',
+          padding: '14px',
+          borderRadius: 10,
+          border: 'none',
+          background: 'var(--green-mid)',
+          color: 'white',
+          fontWeight: 700,
+          fontSize: '1.05rem',
+          cursor: 'pointer',
+        }}
+      >
+        {c.calculate}
+      </button>
+
+      {/* Results */}
+      {result && (
+        <div id="results" style={{ marginTop: '2rem' }}>
+          {result.type === 'unsupported' ? (
+            <div style={{
+              background: '#FFF3E0',
+              border: '2px solid #F0A000',
+              borderRadius: 10,
+              padding: '1.25rem',
+            }}>
+              <h2 style={{ color: '#8B5000', marginTop: 0 }}>⚠️ {c.unsupported}</h2>
+              <p style={{ margin: 0, color: '#5A3800' }}>
+                {lang === 'en' ? result.reason : result.reasonMs}
+              </p>
+            </div>
+          ) : (
+            <>
+              <h2 style={{ marginBottom: '1rem' }}>{c.results}</h2>
+
+              {/* Donut chart + legend */}
+              <div style={{
+                display: 'flex', gap: '1.5rem', alignItems: 'center', flexWrap: 'wrap',
+                background: 'white', border: '1px solid var(--border)', borderRadius: 10,
+                padding: '1.25rem', marginBottom: '1rem',
+              }}>
+                <ShareDonut
+                  shares={result.shares.map((s: HeirShare, i: number) => {
+                    const fraction = s.share as Fraction
+                    return {
+                      label: lang === 'en' ? s.heir : s.heirMs,
+                      frac: Number(fraction.num) / Number(fraction.den),
+                      color: HEIR_COLORS[i % HEIR_COLORS.length],
+                    }
+                  })}
+                />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 180 }}>
+                  {result.shares.map((s: HeirShare, i: number) => {
+                    const fraction = s.share as Fraction
+                    return (
+                      <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.9rem' }}>
+                        <span style={{
+                          width: 12, height: 12, borderRadius: 3, flexShrink: 0,
+                          background: HEIR_COLORS[i % HEIR_COLORS.length],
+                        }} />
+                        <span style={{ fontWeight: 600 }}>{lang === 'en' ? s.heir : s.heirMs}</span>
+                        <span style={{ color: 'var(--text-muted)' }}>
+                          {(Number(fraction.num) / Number(fraction.den) * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Shares table */}
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', background: 'white', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}>
+                  <thead>
+                    <tr style={{ background: 'var(--green-pale)' }}>
+                      <th style={thStyle}>{c.heir}</th>
+                      <th style={thStyle}>{c.share}</th>
+                      {estateNum > 0 && <th style={thStyle}>{c.amount}</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.shares.map((s: HeirShare, i: number) => {
+                      const fraction = s.share as Fraction
+                      const amount = estateNum > 0
+                        ? (Number(fraction.num) / Number(fraction.den) * estateNum)
+                        : null
+                      const rowColor = HEIR_COLORS[i % HEIR_COLORS.length]
+                      return (
+                        <tr key={i} style={{ borderTop: '1px solid var(--border)' }}>
+                          <td style={tdStyle}>
+                            <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: rowColor, marginRight: 8, verticalAlign: 'middle' }} />
+                            {lang === 'en' ? s.heir : s.heirMs}
+                          </td>
+                          <td style={{ ...tdStyle, fontWeight: 700, color: 'var(--green-dark)', fontSize: '1.2rem' }}>
+                            <FractionDisplay f={fraction} />
+                          </td>
+                          {estateNum > 0 && (
+                            <td style={tdStyle}>
+                              <AnimatedAmount value={amount!} />
+                            </td>
+                          )}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Print & share actions */}
+              <div style={{ display: 'flex', gap: 8, marginTop: '1rem', flexWrap: 'wrap' }} className="no-print">
+                <button onClick={() => window.print()} style={secondaryBtn}>
+                  🖨️ {lang === 'en' ? 'Print / save as PDF' : 'Cetak / simpan PDF'}
+                </button>
+                <button onClick={copySummary} style={secondaryBtn}>
+                  {copied
+                    ? (lang === 'en' ? '✅ Copied!' : '✅ Disalin!')
+                    : (lang === 'en' ? '📋 Copy summary (WhatsApp)' : '📋 Salin ringkasan (WhatsApp)')}
+                </button>
+              </div>
+
+              {/* Step-by-step working */}
+              <details style={{ marginTop: '1.5rem' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--green-dark)', fontSize: '1rem', padding: '8px 0' }}>
+                  {c.steps}
+                </summary>
+                <ol style={{ marginTop: '0.75rem', paddingLeft: '1.25rem', lineHeight: 1.7 }}>
+                  {(lang === 'en' ? result.steps : result.stepsMs).map((s: string, i: number) => (
+                    <li key={i} style={{ marginBottom: 6, color: 'var(--text-muted)', fontSize: '0.9rem' }}>{s}</li>
+                  ))}
+                </ol>
+              </details>
+
+              <Disclaimer />
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+const thStyle: React.CSSProperties = {
+  padding: '10px 14px',
+  textAlign: 'left',
+  fontWeight: 700,
+  color: 'var(--green-dark)',
+  fontSize: '0.9rem',
+}
+
+const tdStyle: React.CSSProperties = {
+  padding: '12px 14px',
+  fontSize: '0.95rem',
+}
+
+const secondaryBtn: React.CSSProperties = {
+  padding: '10px 16px',
+  borderRadius: 8,
+  border: '1px solid var(--border)',
+  background: 'white',
+  cursor: 'pointer',
+  fontWeight: 600,
+  fontSize: '0.9rem',
+  color: 'var(--green-dark)',
+}
